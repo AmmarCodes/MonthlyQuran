@@ -1747,6 +1747,52 @@ const UI = {
       });
     }
 
+    const cloudSignupBtn = DOMCache.getElementById('settings-cloud-sync-signup-btn');
+    if (cloudSignupBtn) {
+      cloudSignupBtn.addEventListener('click', async () => {
+        const emailInput = DOMCache.getElementById('settings-cloud-sync-email');
+        const passwordInput = DOMCache.getElementById('settings-cloud-sync-password');
+        const email = emailInput ? emailInput.value.trim() : '';
+        const password = passwordInput ? passwordInput.value : '';
+
+        if (!email || !password) {
+          Dialog.showShadcnAlert(
+            i18n.t('common.error'),
+            i18n.t('settings.loginMissingCredentials'),
+            null,
+            null,
+            i18n.t('common.ok'),
+            '',
+            'destructive'
+          );
+          return;
+        }
+
+        cloudSignupBtn.disabled = true;
+        try {
+          const result = await CloudSyncAdapter.signUp(email, password);
+          if (!result || !result.success) {
+            Dialog.showShadcnAlert(
+              i18n.t('common.error'),
+              (result && result.error) || i18n.t('settings.signupFailed'),
+              null,
+              null,
+              i18n.t('common.ok'),
+              '',
+              'destructive'
+            );
+            return;
+          }
+
+          await Storage.rehydrateCloudDataForCurrentSession();
+          Storage.queueCloudSync();
+          await this.renderCloudSyncAuthSection();
+        } finally {
+          cloudSignupBtn.disabled = false;
+        }
+      });
+    }
+
     const cloudLogoutBtn = DOMCache.getElementById('settings-cloud-sync-logout-btn');
     if (cloudLogoutBtn) {
       cloudLogoutBtn.addEventListener('click', async () => {

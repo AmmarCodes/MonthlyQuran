@@ -511,6 +511,87 @@ const CloudSyncAdapter = (() => {
     }
   }
 
+  async function signUp(email, password) {
+    const client = getAuthClient();
+    if (client) {
+      try {
+        const { error, data } = await client.auth.signUp({
+          email: (email || '').trim(),
+          password: password || ''
+        });
+
+        if (error) {
+          return {
+            success: false,
+            error: error.message || 'Unable to sign up.'
+          };
+        }
+
+        return {
+          success: true,
+          user: data && data.user ? data.user : null,
+          error: null
+        };
+      } catch (error) {
+        warn('Cloud sign up skipped:', error);
+        return {
+          success: false,
+          error: error && error.message ? error.message : 'Unable to sign up.'
+        };
+      }
+    }
+
+    const config = getConfig();
+    if (!config.authEnabled || !isConfigured()) {
+      return {
+        success: false,
+        error: 'Supabase Auth is unavailable in this environment.'
+      };
+    }
+
+    try {
+      const endpoint = `${config.url}/auth/v1/signup`;
+      const response = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: createAuthHeaders(config.anonKey),
+        body: JSON.stringify({
+          email: (email || '').trim(),
+          password: password || ''
+        })
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        return {
+          success: false,
+          error: parseAuthErrorMessage(payload, 'Unable to sign up.')
+        };
+      }
+
+      const session = normalizeSessionFromAuthPayload(payload);
+      if (!session) {
+        return {
+          success: false,
+          error: 'Unable to sign up.'
+        };
+      }
+
+      writeStoredSession(session);
+      notifyAuthStateListeners('SIGNED_UP', session);
+      return {
+        success: true,
+        user: session.user,
+        error: null
+      };
+    } catch (error) {
+      warn('Cloud sign up skipped:', error);
+      return {
+        success: false,
+        error: error && error.message ? error.message : 'Unable to sign up.'
+      };
+    }
+  }
+
   async function signOut() {
     const client = getAuthClient();
     if (client) {
@@ -589,6 +670,7 @@ const CloudSyncAdapter = (() => {
     isAuthEnabled,
     getAuthStatus,
     signInWithPassword,
+    signUp,
     signOut,
     onAuthStateChange,
     fetchUserData,
