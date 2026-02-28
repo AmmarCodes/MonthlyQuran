@@ -15,6 +15,7 @@ const App = {
     }
 
     // Initialize storage, theme, and i18n
+    await Storage.hydrateUserDataFromCloud();
     const config = await Storage.getConfig();
 
     // Fetch surah metadata in background (if not cached)

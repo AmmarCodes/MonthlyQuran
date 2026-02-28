@@ -33,7 +33,8 @@
   },
   "permissions": [
     "storage",
-    "https://api.alquran.cloud/*"
+    "https://api.alquran.cloud/*",
+    "https://*.supabase.co/*"
   ],
   "default_locale": "en"
 }

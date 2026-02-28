@@ -10,8 +10,130 @@ const STORAGE_KEYS = {
   BACKLOG_QUEUE: 'quran_memorization_backlog_queue'
 };
 
+const CLOUD_SYNC_DEBOUNCE_MS = 2000;
+
 // User Configuration Management
 const Storage = {
+  _cloudHydrated: false,
+  _cloudSyncDebouncedPush: null,
+  _cloudSyncInFlight: false,
+  _cloudSyncPending: false,
+
+  resetCloudHydrationState() {
+    this._cloudHydrated = false;
+  },
+
+  async rehydrateCloudDataForCurrentSession() {
+    this.resetCloudHydrationState();
+    return this.hydrateUserDataFromCloud();
+  },
+
+  async hydrateUserDataFromCloud() {
+    if (this._cloudHydrated) {
+      return false;
+    }
+
+    this._cloudHydrated = true;
+
+    if (!CloudSyncAdapter.isConfigured()) {
+      return false;
+    }
+
+    try {
+      const cloudData = await CloudSyncAdapter.fetchUserData({ timeoutMs: 1500 });
+      if (!cloudData || typeof cloudData !== 'object') {
+        return false;
+      }
+
+      const localConfig = await this.getConfig();
+      const localUpdatedAt = localConfig && localConfig.updated_at
+        ? (Date.parse(localConfig.updated_at) || 0)
+        : 0;
+      const cloudUpdatedAt = cloudData.config && cloudData.config.updated_at
+        ? (Date.parse(cloudData.config.updated_at) || 0)
+        : 0;
+
+      if (localUpdatedAt && cloudUpdatedAt && localUpdatedAt > cloudUpdatedAt) {
+        this.queueCloudSync();
+        return false;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(cloudData, 'config')) {
+        if (cloudData.config) {
+          await StorageAdapter.set(STORAGE_KEYS.CONFIG, JSON.stringify(cloudData.config));
+        } else {
+          await StorageAdapter.remove(STORAGE_KEYS.CONFIG);
+        }
+      }
+
+      if (Object.prototype.hasOwnProperty.call(cloudData, 'items')) {
+        const items = Array.isArray(cloudData.items) ? cloudData.items : [];
+        await StorageAdapter.set(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+      }
+
+      if (Object.prototype.hasOwnProperty.call(cloudData, 'backlog_queue')) {
+        if (cloudData.backlog_queue) {
+          await StorageAdapter.set(STORAGE_KEYS.BACKLOG_QUEUE, JSON.stringify(cloudData.backlog_queue));
+        } else {
+          await StorageAdapter.remove(STORAGE_KEYS.BACKLOG_QUEUE);
+        }
+      }
+
+      return true;
+    } catch (error) {
+      Logger.warn('Cloud sync hydration skipped:', error);
+      return false;
+    }
+  },
+
+  queueCloudSync() {
+    if (!CloudSyncAdapter.isConfigured()) {
+      return;
+    }
+
+    if (!this._cloudSyncDebouncedPush) {
+      this._cloudSyncDebouncedPush = debounce(() => {
+        this.pushDomainDataToCloud().catch(error => {
+          Logger.warn('Cloud sync push skipped:', error);
+        });
+      }, CLOUD_SYNC_DEBOUNCE_MS);
+    }
+
+    this._cloudSyncDebouncedPush();
+  },
+
+  async getDomainDataForCloudSync() {
+    return {
+      config: await this.getConfig(),
+      items: await this.getAllItems(),
+      backlog_queue: await this.getBacklogQueue()
+    };
+  },
+
+  async pushDomainDataToCloud() {
+    if (!CloudSyncAdapter.isConfigured()) {
+      return false;
+    }
+
+    if (this._cloudSyncInFlight) {
+      this._cloudSyncPending = true;
+      return false;
+    }
+
+    this._cloudSyncInFlight = true;
+    try {
+      const data = await this.getDomainDataForCloudSync();
+      return await CloudSyncAdapter.pushUserData(data);
+    } finally {
+      this._cloudSyncInFlight = false;
+
+      if (this._cloudSyncPending) {
+        this._cloudSyncPending = false;
+        this.queueCloudSync();
+      }
+    }
+  },
+
   /**
    * Save user configuration
    * @param {Object} config - Configuration object
@@ -34,6 +156,7 @@ const Storage = {
         updated_at: new Date().toISOString()
       };
       await StorageAdapter.set(STORAGE_KEYS.CONFIG, JSON.stringify(configData));
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error saving config:', error);
@@ -96,6 +219,7 @@ const Storage = {
       }
 
       await StorageAdapter.set(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error saving item:', error);
@@ -283,6 +407,7 @@ const Storage = {
       const items = await this.getAllItems();
       const filtered = items.filter(item => item.id !== itemId);
       await StorageAdapter.set(STORAGE_KEYS.ITEMS, JSON.stringify(filtered));
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error deleting item:', error);
@@ -297,6 +422,7 @@ const Storage = {
   async deleteAllItems() {
     try {
       await StorageAdapter.set(STORAGE_KEYS.ITEMS, JSON.stringify([]));
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error deleting all items:', error);
@@ -320,6 +446,7 @@ const Storage = {
   async saveBacklogQueue(queue) {
     try {
       await StorageAdapter.set(STORAGE_KEYS.BACKLOG_QUEUE, JSON.stringify(queue));
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error saving backlog queue:', error);
@@ -330,6 +457,7 @@ const Storage = {
   async clearBacklogQueue() {
     try {
       await StorageAdapter.remove(STORAGE_KEYS.BACKLOG_QUEUE);
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error clearing backlog queue:', error);
@@ -388,6 +516,7 @@ const Storage = {
       await StorageAdapter.remove(STORAGE_KEYS.CONFIG);
       await StorageAdapter.remove(STORAGE_KEYS.ITEMS);
       await StorageAdapter.remove(STORAGE_KEYS.BACKLOG_QUEUE);
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error clearing data:', error);
@@ -435,6 +564,7 @@ const Storage = {
         await this.saveBacklogQueue(data.backlog_queue);
       }
 
+      this.queueCloudSync();
       return true;
     } catch (error) {
       Logger.error('Error importing data:', error);

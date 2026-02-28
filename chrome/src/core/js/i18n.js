@@ -90,7 +90,23 @@ const translations = {
       resetApp: 'Reset Application',
       exportData: 'Export Data',
       importData: 'Import Data',
-      enableHaptics: 'Device Vibration'
+      enableHaptics: 'Device Vibration',
+      cloudSyncAccount: 'Cloud Sync Account',
+      cloudSyncDescription: 'Sign in to link cloud sync to your account.',
+      cloudSyncUnavailable: 'Cloud sync is not configured.',
+      cloudSyncLoginDisabled: 'Cloud sync is running in anonymous mode.',
+      cloudSyncSdkMissing: 'Cloud login is unavailable in this environment.',
+      cloudSyncUnknownUser: 'your account',
+      accountSignedOut: 'Not signed in. Login to start account-linked syncing.',
+      accountSignedInAs: 'Signed in as {{email}}',
+      email: 'Email',
+      password: 'Password',
+      signIn: 'Sign In',
+      signOut: 'Sign Out',
+      syncNow: 'Sync Now',
+      loginMissingCredentials: 'Please enter your email and password.',
+      loginFailed: 'Unable to sign in. Please check your credentials.',
+      logoutFailed: 'Unable to sign out right now. Please try again.'
     },
     calendar: {
       close: 'Close',
@@ -216,14 +232,14 @@ const translations = {
       title: 'Privacy Policy',
       lastUpdated: 'Last updated: December 2025',
       storageTitle: 'Data Storage',
-      storageText: 'This application is designed with an "Offline First" philosophy. All your memorization data, settings, and progress are stored exclusively on your device using LocalStorage/IndexedDB technologies.',
+      storageText: 'This application is designed with an "Offline First" philosophy. By default, your memorization data, settings, and progress stay on your device using LocalStorage/IndexedDB. If Supabase cloud sync is configured, an optional copy of domain data (config, items, backlog queue) can also be synchronized to your configured Supabase project.',
       collectionTitle: 'Data Collection',
-      collectionText: 'We do not collect, transmit, or store any of your personal data on external servers. No analytics or tracking cookies are used within this application.',
+      collectionText: 'We do not use analytics or tracking cookies in this application. Cloud sync is optional and inactive unless configured by your deployment. When configured, data is sent directly to your Supabase project.',
       internetTitle: 'Internet Usage',
       internetText: 'Internet connection is only used for:',
       internetItem1: 'Initial download of Quran metadata/text',
       internetItem2: 'Playing Quran audio recitations',
-      internetItem3: 'Updating the application'
+      internetItem3: 'Updating the application and optional Supabase cloud sync (when configured)'
     },
     notifications: {
       morningReminder: 'Time for your morning review!',
@@ -320,7 +336,23 @@ const translations = {
       resetApp: 'إعادة تعيين التطبيق',
       exportData: 'تصدير البيانات',
       importData: 'استيراد البيانات',
-      enableHaptics: 'اهتزاز الجهاز'
+      enableHaptics: 'اهتزاز الجهاز',
+      cloudSyncAccount: 'حساب المزامنة السحابية',
+      cloudSyncDescription: 'سجّل الدخول لربط المزامنة السحابية بحسابك.',
+      cloudSyncUnavailable: 'المزامنة السحابية غير مُعَدّة.',
+      cloudSyncLoginDisabled: 'المزامنة السحابية تعمل حاليًا بدون تسجيل دخول.',
+      cloudSyncSdkMissing: 'تسجيل الدخول السحابي غير متاح في هذه البيئة.',
+      cloudSyncUnknownUser: 'حسابك',
+      accountSignedOut: 'لم يتم تسجيل الدخول. سجّل الدخول لبدء مزامنة مرتبطة بالحساب.',
+      accountSignedInAs: 'تم تسجيل الدخول باسم {{email}}',
+      email: 'البريد الإلكتروني',
+      password: 'كلمة المرور',
+      signIn: 'تسجيل الدخول',
+      signOut: 'تسجيل الخروج',
+      syncNow: 'مزامنة الآن',
+      loginMissingCredentials: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.',
+      loginFailed: 'تعذر تسجيل الدخول. يرجى التحقق من بياناتك.',
+      logoutFailed: 'تعذر تسجيل الخروج الآن. يرجى المحاولة مرة أخرى.'
     },
     calendar: {
       close: 'إغلاق',
@@ -446,14 +478,14 @@ const translations = {
       title: 'سياسة الخصوصية',
       lastUpdated: 'آخر تحديث: ديسمبر 2025',
       storageTitle: 'تخزين البيانات',
-      storageText: 'تم تصميم هذا التطبيق بفلسفة "أوفلاين أولاً". يتم تخزين جميع بيانات الحفظ والإعدادات والتقدم حصرياً على جهازك باستخدام تقنيات LocalStorage/IndexedDB.',
+      storageText: 'تم تصميم هذا التطبيق بفلسفة "أوفلاين أولاً". بشكل افتراضي تبقى بيانات الحفظ والإعدادات والتقدم على جهازك باستخدام تقنيات LocalStorage/IndexedDB. وإذا تم إعداد مزامنة Supabase السحابية، يمكن مزامنة نسخة اختيارية من بيانات المجال (الإعدادات، العناصر، قائمة التراكم) إلى مشروع Supabase الذي قمت بإعداده.',
       collectionTitle: 'جمع البيانات',
-      collectionText: 'نحن لا نجمع أو ننقل أو نخزن أي من بياناتك الشخصية على خوادم خارجية. لا يتم استخدام أي ملفات تعريف ارتباط للتحليل أو التتبع داخل هذا التطبيق.',
+      collectionText: 'لا نستخدم ملفات تعريف ارتباط للتحليلات أو التتبع داخل هذا التطبيق. المزامنة السحابية اختيارية وغير مفعلة ما لم يتم إعدادها من جهة النشر. وعند إعدادها يتم إرسال البيانات مباشرة إلى مشروع Supabase الخاص بك.',
       internetTitle: 'استخدام الإنترنت',
       internetText: 'يتم استخدام اتصال الإنترنت فقط من أجل:',
       internetItem1: 'التنزيل الأولي لبيانات القرآن الكريم',
       internetItem2: 'تشغيل التلاوات الصوتية للقرآن',
-      internetItem3: 'تحديث التطبيق'
+      internetItem3: 'تحديث التطبيق والمزامنة السحابية الاختيارية عبر Supabase (عند الإعداد)'
     },
     notifications: {
       morningReminder: 'حان وقت المراجعة الصباحية!',
@@ -556,4 +588,3 @@ const i18n = {
     }
   }
 };
-

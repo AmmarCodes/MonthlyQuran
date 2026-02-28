@@ -347,6 +347,37 @@
                                 <input type="time" id="settings-evening-hour" class="input" required>
                             </div>
 
+                            <div class="form-group" id="settings-cloud-sync-account">
+                                <label data-i18n="settings.cloudSyncAccount">Cloud Sync Account</label>
+                                <p class="card-description" data-i18n="settings.cloudSyncDescription"
+                                    style="margin: 0.5rem 0 0 0;">Sign in to link cloud sync to your account.</p>
+                                <p id="settings-cloud-sync-status" style="margin: 0.5rem 0 0 0;"
+                                    data-i18n="settings.accountSignedOut">Not signed in. Login to start account-linked syncing.</p>
+
+                                <div id="settings-cloud-sync-login-form"
+                                    style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                                    <div class="form-group" style="margin: 0;">
+                                        <label for="settings-cloud-sync-email" data-i18n="settings.email">Email</label>
+                                        <input type="email" id="settings-cloud-sync-email" class="input"
+                                            autocomplete="email" required>
+                                    </div>
+                                    <div class="form-group" style="margin: 0;">
+                                        <label for="settings-cloud-sync-password" data-i18n="settings.password">Password</label>
+                                        <input type="password" id="settings-cloud-sync-password" class="input"
+                                            autocomplete="current-password" required>
+                                    </div>
+                                </div>
+
+                                <div style="margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                                    <button type="button" id="settings-cloud-sync-login-btn" class="btn btn-outline"
+                                        data-i18n="settings.signIn">Sign In</button>
+                                    <button type="button" id="settings-cloud-sync-logout-btn" class="btn btn-outline hidden"
+                                        data-i18n="settings.signOut">Sign Out</button>
+                                    <button type="button" id="settings-cloud-sync-sync-now-btn" class="btn btn-outline hidden"
+                                        data-i18n="settings.syncNow">Sync Now</button>
+                                </div>
+                            </div>
+
 
                             <div style="margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem;">
                                 <button type="button" id="settings-privacy-btn" class="btn btn-outline btn-full"
@@ -526,6 +557,8 @@
     <script src="core/js/utils/logger.js"></script>
     <script src="core/js/utils/svg.js"></script>
     <script src="core/js/utils/debounce.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="core/js/adapter/cloud-sync.js"></script>
     <script src="core/js/adapter/storage.js"></script>
     <script src="core/js/storage.js"></script>
     <script src="core/js/backlog.js"></script>

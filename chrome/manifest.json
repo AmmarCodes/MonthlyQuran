@@ -24,10 +24,11 @@
     "storage"
   ],
   "host_permissions": [
-    "https://api.alquran.cloud/*"
+    "https://api.alquran.cloud/*",
+    "https://*.supabase.co/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; font-src 'self' https://fonts.gstatic.com;"
+    "extension_pages": "script-src 'self'; object-src 'self'; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://api.alquran.cloud https://*.supabase.co;"
   },
   "default_locale": "en"
 }

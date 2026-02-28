@@ -66,6 +66,7 @@ const UI = {
   currentDate: new Date(),
   currentView: 'today-view',
   viewHistory: [],
+  cloudSyncAuthUnsubscribe: null,
 
   // Show a specific view
   async showView(viewId) {
@@ -736,6 +737,9 @@ const UI = {
     // Save cleaned up items
     if (itemsToKeep.length !== allItems.length) {
       await StorageAdapter.set('quran_memorization_items', JSON.stringify(itemsToKeep));
+      if (typeof Storage !== 'undefined' && Storage && typeof Storage.queueCloudSync === 'function') {
+        Storage.queueCloudSync();
+      }
     }
   },
 
@@ -1462,8 +1466,79 @@ const UI = {
       });
     }
 
+    await this.renderCloudSyncAuthSection();
+
     // Initialize toggle event listeners
     this.initSettingsToggles();
+  },
+
+  async renderCloudSyncAuthSection() {
+    const statusEl = DOMCache.getElementById('settings-cloud-sync-status');
+    const loginForm = DOMCache.getElementById('settings-cloud-sync-login-form');
+    const emailInput = DOMCache.getElementById('settings-cloud-sync-email');
+    const passwordInput = DOMCache.getElementById('settings-cloud-sync-password');
+    const loginBtn = DOMCache.getElementById('settings-cloud-sync-login-btn');
+    const logoutBtn = DOMCache.getElementById('settings-cloud-sync-logout-btn');
+    const syncNowBtn = DOMCache.getElementById('settings-cloud-sync-sync-now-btn');
+
+    if (!statusEl || !loginForm || !loginBtn || !logoutBtn || !syncNowBtn) {
+      return;
+    }
+
+    if (!CloudSyncAdapter || typeof CloudSyncAdapter.getAuthStatus !== 'function') {
+      statusEl.textContent = i18n.t('settings.cloudSyncUnavailable');
+      loginForm.classList.add('hidden');
+      loginBtn.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
+      syncNowBtn.classList.add('hidden');
+      return;
+    }
+
+    const authStatus = await CloudSyncAdapter.getAuthStatus();
+
+    if (!authStatus || !authStatus.isConfigured) {
+      statusEl.textContent = i18n.t('settings.cloudSyncUnavailable');
+      loginForm.classList.add('hidden');
+      loginBtn.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
+      syncNowBtn.classList.add('hidden');
+      return;
+    }
+
+    if (!authStatus.authEnabled) {
+      statusEl.textContent = i18n.t('settings.cloudSyncLoginDisabled');
+      loginForm.classList.add('hidden');
+      loginBtn.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
+      syncNowBtn.classList.remove('hidden');
+      return;
+    }
+
+    if (authStatus.isAuthenticated) {
+      const email = authStatus.user && authStatus.user.email
+        ? authStatus.user.email
+        : i18n.t('settings.cloudSyncUnknownUser');
+
+      statusEl.textContent = i18n.t('settings.accountSignedInAs').replace('{{email}}', email);
+      loginForm.classList.add('hidden');
+      loginBtn.classList.add('hidden');
+      logoutBtn.classList.remove('hidden');
+      syncNowBtn.classList.remove('hidden');
+
+      if (emailInput) {
+        emailInput.value = '';
+      }
+      if (passwordInput) {
+        passwordInput.value = '';
+      }
+      return;
+    }
+
+    statusEl.textContent = i18n.t('settings.accountSignedOut');
+    loginForm.classList.remove('hidden');
+    loginBtn.classList.remove('hidden');
+    logoutBtn.classList.add('hidden');
+    syncNowBtn.classList.add('hidden');
   },
 
   // Initialize settings toggle event listeners
@@ -1622,6 +1697,95 @@ const UI = {
           if (typeof Notifications !== 'undefined') {
             Notifications.schedule();
           }
+        }
+      });
+    }
+
+    const cloudLoginBtn = DOMCache.getElementById('settings-cloud-sync-login-btn');
+    if (cloudLoginBtn) {
+      cloudLoginBtn.addEventListener('click', async () => {
+        const emailInput = DOMCache.getElementById('settings-cloud-sync-email');
+        const passwordInput = DOMCache.getElementById('settings-cloud-sync-password');
+        const email = emailInput ? emailInput.value.trim() : '';
+        const password = passwordInput ? passwordInput.value : '';
+
+        if (!email || !password) {
+          Dialog.showShadcnAlert(
+            i18n.t('common.error'),
+            i18n.t('settings.loginMissingCredentials'),
+            null,
+            null,
+            i18n.t('common.ok'),
+            '',
+            'destructive'
+          );
+          return;
+        }
+
+        cloudLoginBtn.disabled = true;
+        try {
+          const result = await CloudSyncAdapter.signInWithPassword(email, password);
+          if (!result || !result.success) {
+            Dialog.showShadcnAlert(
+              i18n.t('common.error'),
+              (result && result.error) || i18n.t('settings.loginFailed'),
+              null,
+              null,
+              i18n.t('common.ok'),
+              '',
+              'destructive'
+            );
+            return;
+          }
+
+          await Storage.rehydrateCloudDataForCurrentSession();
+          Storage.queueCloudSync();
+          await this.renderCloudSyncAuthSection();
+        } finally {
+          cloudLoginBtn.disabled = false;
+        }
+      });
+    }
+
+    const cloudLogoutBtn = DOMCache.getElementById('settings-cloud-sync-logout-btn');
+    if (cloudLogoutBtn) {
+      cloudLogoutBtn.addEventListener('click', async () => {
+        cloudLogoutBtn.disabled = true;
+        try {
+          const result = await CloudSyncAdapter.signOut();
+          if (!result || !result.success) {
+            Dialog.showShadcnAlert(
+              i18n.t('common.error'),
+              (result && result.error) || i18n.t('settings.logoutFailed'),
+              null,
+              null,
+              i18n.t('common.ok'),
+              '',
+              'destructive'
+            );
+            return;
+          }
+
+          Storage.resetCloudHydrationState();
+          await this.renderCloudSyncAuthSection();
+        } finally {
+          cloudLogoutBtn.disabled = false;
+        }
+      });
+    }
+
+    const cloudSyncNowBtn = DOMCache.getElementById('settings-cloud-sync-sync-now-btn');
+    if (cloudSyncNowBtn) {
+      cloudSyncNowBtn.addEventListener('click', async () => {
+        cloudSyncNowBtn.disabled = true;
+        try {
+          const hydrated = await Storage.rehydrateCloudDataForCurrentSession();
+          if (!hydrated) {
+            await Storage.pushDomainDataToCloud();
+          }
+        } finally {
+          cloudSyncNowBtn.disabled = false;
+          await this.renderCloudSyncAuthSection();
         }
       });
     }
@@ -1812,6 +1976,21 @@ const UI = {
         }
       });
     });
+
+    if (this.cloudSyncAuthUnsubscribe) {
+      this.cloudSyncAuthUnsubscribe();
+      this.cloudSyncAuthUnsubscribe = null;
+    }
+
+    if (CloudSyncAdapter && typeof CloudSyncAdapter.onAuthStateChange === 'function') {
+      this.cloudSyncAuthUnsubscribe = CloudSyncAdapter.onAuthStateChange(async () => {
+        const activeView = document.querySelector('.view:not(.hidden)');
+        if (activeView && activeView.id === 'settings-view') {
+          await this.renderCloudSyncAuthSection();
+        }
+      });
+    }
+
     this.updateLanguageToggles();
 
     // Calendar navigation is handled by Calendar.setupNavigationButtons()

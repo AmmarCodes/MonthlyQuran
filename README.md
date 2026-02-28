@@ -87,10 +87,56 @@ npm run android:run
 - **7-station spaced repetition algorithm**
 - **Cross-Platform**: Seamless experience on Mobile, Web, and Desktop.
 - **Offline First**: Works fully offline via Service Workers and Local Storage.
-- **Cloud-Free**: Your data stays on your device (LocalStorage / Chrome Storage).
+- **Optional Cloud Sync**: Can mirror user data to Supabase when configured.
 - **Native Android Feel**: Hardware back button support and native notifications.
 - **Quran API Integration**: Fetches metadata for intuitive setup.
 - **Data Export/Import**: JSON-based backup system.
+
+## Optional Supabase Sync (Single User, No Login)
+
+By default, the app stores data locally. If you want one-device-to-another sync without adding a login UI, configure Supabase in `core/js/env.js`:
+
+```js
+window.env = {
+  // ...
+  supabase: {
+    url: 'https://YOUR_PROJECT_REF.supabase.co',
+    anonKey: 'YOUR_SUPABASE_ANON_KEY',
+    table: 'monthly_quran_user_data',
+    rowId: 'default'
+  }
+};
+```
+
+Create the table:
+
+```sql
+create table if not exists public.monthly_quran_user_data (
+  id text primary key,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+```
+
+Enable RLS and allow anonymous access to the single configured row:
+
+```sql
+alter table public.monthly_quran_user_data enable row level security;
+
+drop policy if exists "anon_single_row_rw" on public.monthly_quran_user_data;
+
+create policy "anon_single_row_rw"
+on public.monthly_quran_user_data
+for all
+to anon
+using (id = 'default')
+with check (id = 'default');
+```
+
+Notes:
+- Keep `url`/`anonKey` empty to disable cloud sync.
+- Synced fields are `config`, `items`, and `backlog_queue`.
+- This no-login mode is for single-user/private deployments.
 
 ## Algorithm Credits
 

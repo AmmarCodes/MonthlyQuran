@@ -12,6 +12,7 @@ const urlsToCache = [
   './core/js/utils/logger.js',
   './core/js/utils/svg.js',
   './core/js/utils/debounce.js',
+  './core/js/adapter/cloud-sync.js',
   './core/js/adapter/storage.js',
   './core/js/adapter/notifications.js',
   './core/js/storage.js',
@@ -69,4 +70,3 @@ self.addEventListener('fetch', (event) => {
       })
   );
 });
-
